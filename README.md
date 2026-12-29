@@ -55,11 +55,15 @@ Taking meeting notes, extracting tasks, logging them into a tracker, and emailin
 
 | Workflow Canvas | Intake Form |
 | :---: | :---: |
-| ![All-Green n8n Canvas](screenshots/01-workflow-canvas.png) | ![AI Meeting Notes Generator Form](screenshots/02-intake-form.png) |
+| ![All-Green n8n Canvas](pictures/workflow-n8n.jpeg) | ![AI Meeting Notes Generator Form](pictures/intake_form.jpeg) |
 
-| Google Doc & Action Tracker Sheet | HTML Email Summary |
+| Google Doc & Action Tracker Sheet | HTML Email Summary | Drive View |
 | :---: | :---: |
-| ![Google Doc and Sheet](screenshots/03-doc-and-sheet.png) | ![Received HTML Email](screenshots/04-email-summary.png) |
+| ![Google Doc](pictures/document.jpeg) | ![Google Sheet](pictures/document.jpeg) | | ![Drive View](pictures/drive_view.jpeg) |
+
+| HTML Email Summary |
+| :---: | :---: |
+| ![Received HTML Email](pictures/email_summary.jpeg) |
 
 ---
 
