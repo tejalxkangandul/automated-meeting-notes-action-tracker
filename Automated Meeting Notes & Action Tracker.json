@@ -1,0 +1,371 @@
+{
+  "name": "Automated Meeting Notes & Action Tracker",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "AI Meeting Notes Generator",
+        "formDescription": "Submit your meeting details to generate AI-powered notes.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Meeting Title ",
+              "fieldType": "textarea",
+              "fieldName": "meeting_title",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Meeting Date",
+              "fieldType": "date",
+              "fieldName": "meeting_date",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Meeting Transcript",
+              "fieldType": "textarea",
+              "fieldName": "transcript",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "=Recipient Email",
+              "fieldType": "textarea",
+              "fieldName": "email",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        -16
+      ],
+      "id": "56fa3499-d6dd-4d89-add2-206e8a2b19f9",
+      "name": "On form submission"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-goog-api-key",
+              "value": "YOUR_GEMINI_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{{ JSON.stringify({\n  contents: [\n    {\n      parts: [\n        {\n          text: \"You are a professional meeting assistant. Analyze the following meeting transcript and return only valid JSON containing meeting_summary, key_discussion_points, decisions, and action_items. Each action item must contain task, assigned_to, and deadline. Use Unknown for missing information.\\n\\nMeeting Title: \" + $json.meeting_title + \"\\nMeeting Date: \" + $json.meeting_date + \"\\nMeeting Transcript: \" + $json.transcript\n        }\n      ]\n    }\n  ],\n  generationConfig: {\n    responseMimeType: \"application/json\"\n  }\n}) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        -16
+      ],
+      "id": "c060bb8a-518f-44a5-9661-4eb3d6c671d9",
+      "name": "HTTP Request",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const formData = $('On form submission').first().json;\nconst apiResponse = $input.first().json;\n\nif (!apiResponse.candidates || !apiResponse.candidates[0]?.content?.parts?.[0]?.text) {\n  throw new Error(`Unexpected Gemini response: ${JSON.stringify(apiResponse)}`);\n}\n\nlet rawText = apiResponse.candidates[0].content.parts[0].text\n  .trim()\n  .replace(/^```json\\s*/i, '')\n  .replace(/^```\\s*/i, '')\n  .replace(/\\s*```$/, '')\n  .trim();\n\nconst parsed = JSON.parse(rawText);\n\nconst rawEmails = String(\n  formData.email ||\n  formData['Recipient Emails (comma-separated)'] ||\n  formData['Recipient Emails'] ||\n  formData['Your Email'] ||\n  formData['Email'] ||\n  ''\n);\n\nconst cleanEmails = [...new Set(\n  rawEmails\n    .split(/[\\s,;]+/)\n    .map((e) => e.trim().toLowerCase())\n    .filter((e) => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(e))\n)].join(', ');\n\nif (!cleanEmails) {\n  throw new Error(`No valid email found. Form fields received: ${JSON.stringify(formData)}`);\n}\n\nconst todayIST = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });\n\nreturn [\n  {\n    json: {\n      meeting_title: formData.meeting_title || formData['Meeting Title'] || 'Untitled Meeting',\n      meeting_date: formData.meeting_date || formData['Meeting Date'] || todayIST,\n      email: cleanEmails,\n      meeting_summary: parsed.meeting_summary || 'No summary generated.',\n      key_discussion_points: Array.isArray(parsed.key_discussion_points) ? parsed.key_discussion_points : [],\n      decisions: Array.isArray(parsed.decisions) ? parsed.decisions : [],\n      action_items: Array.isArray(parsed.action_items) ? parsed.action_items : [],\n    },\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -16
+      ],
+      "id": "d89bb8ee-325f-4da4-9609-bd06c161a1d1",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "folderId": "YOUR_GOOGLE_DRIVE_FOLDER_ID",
+        "title": "={{ $json.meeting_title }}"
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        672,
+        -112
+      ],
+      "id": "75e43bb6-9f79-4a38-bf71-355e6c0caec7",
+      "name": "Create a document",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "YOUR_GOOGLE_DOCS_CREDENTIAL_ID",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "action_items",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        80
+      ],
+      "id": "969775bb-7c1a-424f-a39f-6eab3c6cf883",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Meeting Action Tracker",
+          "cachedResultUrl": "YOUR_GOOGLE_SPREADSHEET_URL"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "YOUR_SHEET_URL"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Meeting Title": "={{ $('Code in JavaScript').item.json.meeting_title }}",
+            "Meeting Date": "={{ $('Code in JavaScript').item.json.meeting_date }}",
+            "Task": "={{ $json.task }}",
+            "Assigned To": "={{ $json.assigned_to }}",
+            "Deadline": "={{ $json.deadline }}",
+            "Status": "Pending"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Meeting Title",
+              "displayName": "Meeting Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Meeting Date",
+              "displayName": "Meeting Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Task",
+              "displayName": "Task",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Assigned To",
+              "displayName": "Assigned To",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Deadline",
+              "displayName": "Deadline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        80
+      ],
+      "id": "71b3a4f6-bcfb-40c0-ae7d-85e42542e7cf",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Code in JavaScript').first().json.email }}",
+        "subject": "={{ $('Code in JavaScript').item.json.meeting_title }}",
+        "message": "={{\n`<div style=\"font-family:Arial,sans-serif;max-width:650px;color:#222;line-height:1.5;\">\n  <h2>${$('Code in JavaScript').first().json.meeting_title}</h2>\n  <p><strong>Date:</strong> ${$('Code in JavaScript').first().json.meeting_date}</p>\n  <h3>Meeting Summary</h3>\n  <p>${$('Code in JavaScript').first().json.meeting_summary}</p>\n  <h3>Key Discussion Points</h3>\n  <ul>${($('Code in JavaScript').first().json.key_discussion_points || []).map(p => '<li>' + p + '</li>').join('') || '<li>None noted</li>'}</ul>\n  <h3>Decisions</h3>\n  <ul>${($('Code in JavaScript').first().json.decisions || []).map(d => '<li>' + d + '</li>').join('') || '<li>None noted</li>'}</ul>\n  <h3>Action Items</h3>\n  <ul>${($('Code in JavaScript').first().json.action_items || []).map(a => '<li>' + (a.task || 'TBD') + ' — ' + (a.assigned_to || 'TBD') + ' (' + (a.deadline || 'TBD') + ')</li>').join('') || '<li>None noted</li>'}</ul>\n  <p><strong>Full Report:</strong> <a href=\"https://docs.google.com/document/d/${$('Create a document').first().json.id}/edit\">Open Google Doc</a></p>\n  <p>Action items have been saved to your <em>Meeting Action Tracker</em> Google Sheet with status <strong>Pending</strong>.</p>\n</div>`\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        -112
+      ],
+      "id": "89cede8c-198a-499d-9537-e30cdb4f06ce",
+      "name": "Send a message",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_ACC_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "insert",
+              "text": "={{\n`MEETING NOTES: ${$('Code in JavaScript').first().json.meeting_title}\nDate: ${$('Code in JavaScript').first().json.meeting_date}\n\nSUMMARY\n${$('Code in JavaScript').first().json.meeting_summary}\n\nDISCUSSION POINTS\n${($('Code in JavaScript').first().json.key_discussion_points || []).map(p => '- ' + p).join('\\n') || '- None'}\n\nDECISIONS\n${($('Code in JavaScript').first().json.decisions || []).map(d => '- ' + d).join('\\n') || '- None'}\n\nACTION ITEMS\n${($('Code in JavaScript').first().json.action_items || []).map(a => '- ' + (a.task || 'TBD') + ' | ' + (a.assigned_to || 'TBD') + ' | ' + (a.deadline || 'TBD')).join('\\n') || '- None'}`\n}}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        896,
+        -112
+      ],
+      "id": "4067aceb-cc6e-46de-b7ac-859a6702dfb5",
+      "name": "Update a document",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "YOUR_GOOGLE_DOCS_CREDENTIAL_ID",
+          "name": "Google Docs account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Create a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a document": {
+      "main": [
+        [
+          {
+            "node": "Update a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update a document": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "YOUR_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "YOUR_WORKFLOW_ID",
+  "tags": []
+}
