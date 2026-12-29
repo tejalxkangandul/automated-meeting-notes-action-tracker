@@ -120,7 +120,3 @@ Update the following placeholders before running:
 - **Sheet Column Syncing:** Cleaned up stale column mappings inside `Append row in sheet` after deleting unused columns from the tracker.
 
 ---
-
-## License
-
-This project is open-source and available for personal and portfolio use under the [MIT License](LICENSE).
