@@ -63,7 +63,7 @@ Taking meeting notes, extracting tasks, logging them into a tracker, and emailin
 
 | HTML Email Summary |
 | :---: | :---: |
-| ![Received HTML Email](pictures/email_summary.jpeg) |
+| ![Received HTML Email](pictures/email_screenshot.jpeg) |
 
 ---
 
